@@ -1,0 +1,10 @@
+{
+  "name": "eval-worker",
+  "version": "1.0.0",
+  "description": "Eval worker — atomically pulls jobs from Redis and calls Claude (or mock)",
+  "main": "worker.js",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.52.0",
+    "redis": "^4.7.0"
+  }
+}

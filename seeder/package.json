@@ -1,0 +1,9 @@
+{
+  "name": "eval-seeder",
+  "version": "1.0.0",
+  "description": "One-shot job seeder — pushes eval jobs onto the Redis queue",
+  "main": "seeder.js",
+  "dependencies": {
+    "redis": "^4.7.0"
+  }
+}
