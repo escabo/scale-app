@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LLM Eval Harness</title>
+  <style>
+    :root {
+      --bg:        #0d1117;
+      --bg2:       #161b27;
+      --bg3:       #1e2535;
+      --border:    #2a3347;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --blue:      #3b82f6;
+      --amber:     #f59e0b;
+      --purple:    #a855f7;
+      --cyan:      #06b6d4;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .badge-mock { background: rgba(168,85,247,.15); color: var(--purple); border: 1px solid rgba(168,85,247,.3); }
+    .badge-live { background: rgba(34,197,94,.15);  color: var(--green);  border: 1px solid rgba(34,197,94,.3);  }
+
+    #clock {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── Cards ───────────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* ── Progress ────────────────────────────────────────────────────────────── */
+    .progress-track {
+      background: var(--bg3);
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue) 0%, var(--cyan) 50%, var(--green) 100%);
+      border-radius: 999px;
+      transition: width .6s ease;
+      min-width: 0;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .progress-meta .pct {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    /* ── Stats grid ──────────────────────────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 4px;
+      letter-spacing: -0.02em;
+    }
+    .stat-lbl {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Workers ─────────────────────────────────────────────────────────────── */
+    .worker-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 60px 65px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .worker-row:last-child { margin-bottom: 0; }
+    .w-id {
+      font-size: 11px;
+      color: var(--cyan);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bar-track {
+      background: var(--bg3);
+      border-radius: 999px;
+      height: 7px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--blue);
+      border-radius: 999px;
+      transition: width .5s ease;
+    }
+    .w-jobs { font-size: 11px; text-align: right; }
+    .w-avg  { font-size: 11px; text-align: right; color: var(--muted); }
+
+    /* ── Results ─────────────────────────────────────────────────────────────── */
+    .result {
+      display: grid;
+      grid-template-columns: 18px 60px 1fr 80px 50px 70px;
+      align-items: baseline;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .result:last-child { border-bottom: none; }
+    .r-icon { font-size: 12px; }
+    .r-icon.pass { color: var(--green); }
+    .r-icon.fail { color: var(--red); }
+    .r-cat   { color: var(--muted); }
+    .r-prompt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .r-expected {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .r-dur    { color: var(--muted); text-align: right; }
+    .r-worker { color: var(--purple); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .empty {
+      color: var(--muted);
+      font-style: italic;
+      padding: 8px 0;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────────────────── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .two-col .card { margin-bottom: 0; }
+
+    @media (max-width: 720px) {
+      .two-col { grid-template-columns: 1fr; }
+      .result  { grid-template-columns: 18px 50px 1fr 50px; }
+      .result .r-dur, .result .r-worker { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🧪 LLM Eval Harness</h1>
+    <span id="mode-badge" class="badge badge-mock">mock</span>
+    <span id="clock">–</span>
+  </header>
+
+  <!-- Progress -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="progress-track">
+      <div id="prog-fill" class="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="progress-meta">
+      <span id="prog-label" style="color:var(--muted)">waiting for jobs…</span>
+      <span id="prog-pct" class="pct">0%</span>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat">
+      <div class="stat-val" id="s-total">–</div>
+      <div class="stat-lbl">Total jobs</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="s-done" style="color:var(--green)">–</div>
+      <div class="stat-lbl">Completed</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="s-pending" style="color:var(--amber)">–</div>
+      <div class="stat-lbl">Pending</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="s-pass">–</div>
+      <div class="stat-lbl">Pass rate</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="s-tput" style="color:var(--blue)">–</div>
+      <div class="stat-lbl">Jobs / sec</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="s-eta" style="color:var(--muted)">–</div>
+      <div class="stat-lbl">ETA</div>
+    </div>
+  </div>
+
+  <!-- Workers + Results side by side on wide screens -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">⚡ Workers</div>
+      <div id="workers-list"><span class="empty">no workers active…</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 Recent Results (last 15)</div>
+      <div id="results-list"><span class="empty">no results yet…</span></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function fmtEta(secs) {
+      if (secs <= 0) return 'done!';
+      if (secs < 60)  return secs + 's';
+      return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+    }
+
+    function fmtElapsed(secs) {
+      if (secs < 60) return secs + 's elapsed';
+      return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's elapsed';
+    }
+
+    function inferMode(recent) {
+      if (!recent || recent.length === 0) return null;
+      // Mock responses start with "Mock:"
+      return recent.some(r => r.response && r.response.startsWith('Mock'))
+        ? 'mock' : 'live';
+    }
+
+    async function refresh() {
+      let data;
+      try {
+        const res = await fetch('/api/stats');
+        if (!res.ok) throw new Error(res.status);
+        data = await res.json();
+      } catch {
+        $('clock').textContent = 'dashboard offline';
+        return;
+      }
+
+      const { total, completed, pending, passRate, elapsed, throughput, eta, workers, recent } = data;
+      const pct = total > 0 ? (completed / total * 100) : 0;
+
+      // Clock
+      $('clock').textContent = elapsed > 0 ? fmtElapsed(elapsed) : '–';
+
+      // Mode badge
+      const mode = inferMode(recent);
+      if (mode) {
+        const badge = $('mode-badge');
+        badge.className = 'badge badge-' + mode;
+        badge.textContent = mode;
+      }
+
+      // Progress
+      $('prog-fill').style.width = pct.toFixed(2) + '%';
+      $('prog-pct').textContent  = pct.toFixed(1) + '%';
+      $('prog-label').textContent = total > 0
+        ? `${completed.toLocaleString()} / ${total.toLocaleString()} jobs`
+        : 'waiting for jobs…';
+
+      // Stats
+      $('s-total').textContent   = total   ? total.toLocaleString()     : '–';
+      $('s-done').textContent    = completed !== undefined ? completed.toLocaleString() : '0';
+      $('s-pending').textContent = pending !== undefined  ? pending.toLocaleString()  : '0';
+      $('s-pass').textContent    = passRate != null ? passRate + '%' : '–';
+      $('s-tput').textContent    = throughput ? throughput : '0.00';
+
+      if (completed > 0 && completed >= total && total > 0) {
+        $('s-eta').textContent = '✓ done';
+        $('s-eta').style.color = 'var(--green)';
+      } else {
+        $('s-eta').textContent = eta != null ? fmtEta(eta) : '–';
+        $('s-eta').style.color = 'var(--muted)';
+      }
+
+      // Workers
+      const wl = $('workers-list');
+      if (!workers || workers.length === 0) {
+        wl.innerHTML = '<span class="empty">no workers active…</span>';
+      } else {
+        const maxJobs = Math.max(...workers.map(w => w.jobs_done), 1);
+        wl.innerHTML = workers.map(w => `
+          <div class="worker-row">
+            <div class="w-id" title="${w.id}">${w.id.slice(-12)}</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${(w.jobs_done / maxJobs * 100).toFixed(1)}%"></div>
+            </div>
+            <div class="w-jobs">${w.jobs_done}</div>
+            <div class="w-avg">${w.avg_ms}ms</div>
+          </div>`).join('');
+      }
+
+      // Results
+      const rl = $('results-list');
+      if (!recent || recent.length === 0) {
+        rl.innerHTML = '<span class="empty">no results yet…</span>';
+      } else {
+        rl.innerHTML = recent.map(r => `
+          <div class="result">
+            <span class="r-icon ${r.score === 1 ? 'pass' : 'fail'}">${r.score === 1 ? '✓' : '✗'}</span>
+            <span class="r-cat">${r.category}</span>
+            <span class="r-prompt" title="${escHtml(r.prompt)}">${escHtml(r.prompt)}</span>
+            <span class="r-expected" style="color:${r.score===1?'var(--green)':'var(--red)'}" title="${escHtml(r.expected)}">${escHtml(r.expected)}</span>
+            <span class="r-dur">${r.duration}ms</span>
+            <span class="r-worker" title="${r.worker}">${r.worker.slice(-8)}</span>
+          </div>`).join('');
+      }
+    }
+
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;');
+    }
+
+    setInterval(refresh, 1000);
+    refresh();
+  </script>
+</body>
+</html>

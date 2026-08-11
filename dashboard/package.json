@@ -1,0 +1,9 @@
+{
+  "name": "eval-dashboard",
+  "version": "1.0.0",
+  "description": "Live progress dashboard — reads Redis state, serves HTML",
+  "main": "server.js",
+  "dependencies": {
+    "redis": "^4.7.0"
+  }
+}
